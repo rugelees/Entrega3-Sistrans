@@ -1,18 +1,20 @@
-# Proyecto ALPESCAB - Sistema de Transporte (Entrega 2)
+# Proyecto ALPESCAB - Sistema de Transporte (Entrega 3)
 
-Sistema de gestión de servicios de transporte desarrollado con **Spring Boot** y **SQL DATAMODELER**, implementando transaccionalidad completa y gestión de concurrencia.
+Sistema de gestión de servicios de transporte desarrollado con **Spring Boot** y **MongoDB**, implementando persistencia políglota y consultas avanzadas con agregaciones.
 
 ---
 
-##  Objetivos de la Entrega 2
+##  Objetivos de la Entrega 3
 
-Esta entrega se enfoca en la **implementación transaccional completa** del sistema, incluyendo:
+Esta entrega se enfoca en la **migración a NoSQL (MongoDB)** y la implementación de consultas analíticas complejas:
 
-1. **Implementación Transaccional (20%)**: Todos los RFs y RFCs implementados como transacciones en Java Spring
-2. **RF8 como Transacción (20%)**: Implementación completa con validaciones y rollback automático
-3. **RFC1 con Niveles de Aislamiento (20%)**: Implementación con `READ_COMMITTED` y `SERIALIZABLE`
-4. **Escenarios de Concurrencia (40%)**: Pruebas de concurrencia entre RFC1 y RF8 con diferentes niveles de aislamiento
-5. **Bono - Interfaz Gráfica (5%)**: Interfaz web completa para probar todos los RFs y RFCs
+1. **Persistencia en MongoDB**: Migración completa del modelo de datos a documentos en MongoDB.
+2. **Consultas con Agregaciones**: Implementación de RFCs complejos usando el Framework de Agregación de Mongo.
+   - **RFC1**: Historial de servicios con lookup de conductores.
+   - **RFC2**: Top 20 conductores con más servicios.
+   - **RFC3**: Estadísticas de uso por tipo y nivel de servicio.
+3. **Automatización**: Cálculo automático de costos y distancias (Haversine) al finalizar servicios.
+4. **Interfaz Gráfica (10%)**: Interfaz web actualizada para interactuar con el sistema NoSQL.
 
 ---
 
@@ -22,25 +24,15 @@ Esta entrega se enfoca en la **implementación transaccional completa** del sist
 
 ```bash
 git clone <url-del-repositorio>
-cd S2_G4_2025-2
 ```
 
-### 2. Configurar conexión a la base de datos
+### 2. Configurar conexión a MongoDB
 
 Edita el archivo `src/main/resources/application.properties`:
 
 ```properties
-spring.datasource.url=jdbc:oracle:thin:@<host>:<puerto>:<sid>
-spring.datasource.username=tu_usuario
-spring.datasource.password=tu_password
-spring.datasource.driver-class-name=oracle.jdbc.OracleDriver
-```
-
-**Ejemplo:**
-```properties
-spring.datasource.url=jdbc:oracle:thin:@localhost:1521:PROD
-spring.datasource.username=ISIS2304B15202520
-spring.datasource.password=tu_password
+spring.data.mongodb.uri=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/sistrans?retryWrites=true&w=majority
+spring.data.mongodb.database=sistrans
 ```
 
 ---
@@ -48,254 +40,96 @@ spring.datasource.password=tu_password
 ##  Estructura del Proyecto
 
 ```
-S2_G4_2025-2/
 ├── docs/
-│   ├── tablas.sql              # Script de creación de tablas (incluye columna estado)
-│   ├── poblacion.sql           # Script para poblar la base de datos
-│   ├── limpiar.sql             # Script para limpiar la base de datos
-│   ├── GUIA-PRUEBAS-ENTREGA2.md # Guía completa de pruebas para Entrega 2
-│   └── [otros archivos de documentación]
-├── collections/
-│   ├── RF - Proyecto Sistrans.postman_collection.json
-│   ├── RFC - Proyecto Sistrans.postman_collection.json
-│   └── New Environment.postman_environment.json
+│   ├── GUIA-PRUEBAS-ENTREGA3.md # Guía completa de pruebas para Entrega 3
+│   └── [otros archivos]
 ├── src/
 │   └── main/
 │       ├── java/com/sistrans/
-│       │   ├── service/         # Servicios con @Transactional
-│       │   ├── repository/      # Repositorios con queries SQL
-│       │   ├── controller/      # Controladores REST y Web
-│       │   └── ...
+│       │   ├── entity/          # Documentos (@Document)
+│       │   ├── repository/      # Repositorios Mongo (MongoRepository + Aggregations)
+│       │   ├── service/         # Lógica de negocio
+│       │   └── controller/      # Controladores Web
 │       └── resources/
-│           ├── templates/       # Plantillas Thymeleaf (interfaz web)
+│           ├── templates/       # Vistas Thymeleaf
 │           └── application.properties
+├── borrar_datos.js              # Script para limpiar la base de datos
 └── pom.xml
 ```
 
 ---
 
-##  Configuración de la Base de Datos
+##  Gestión de Datos
 
-### Paso 1: Crear las tablas
+### Limpieza y Reinicio de Datos
 
-1. Abre **SQL Developer**
-2. Ejecuta el script `docs/tablas.sql`
-3. **IMPORTANTE**: Este script incluye la columna `estado` en la tabla `USUARIO` (requerida para Entrega 2)
+Para facilitar las pruebas, el sistema incluye un mecanismo de **población automática** de datos al iniciar si la base de datos está vacía.
 
-### Paso 2: Poblar la base de datos
+Para **reiniciar** los datos a su estado original:
 
-1. Ejecuta el script `docs/poblacion.sql`
-2. Este script crea:
-   - 3 ciudades (Bogotá, Medellín, Cali)
-   - 20 puntos de trayecto (IDs 1-20)
-   - 100 conductores (cédulas 1001-1100) con estado `NULL` (disponibles)
-   - 100 vehículos (placas AUT001-AUT100)
-   - 200 pasajeros (cédulas 2001-2200)
-   - 200 tarjetas de crédito
-   - 200 servicios finalizados (IDs 1-200)
-   - 3 servicios abiertos para RF9 (IDs 201-203)
+1. **Ejecutar el script de limpieza:**
+   ```bash
+   mongosh sistrans borrar_datos.js
+   ```
+   *(Asegúrate de tener instalado `mongosh` o ejecuta los comandos del script en tu cliente Mongo preferido)*.
+
+2. **Reiniciar la aplicación Spring Boot:**
+   Al iniciar, la clase `DataLoader` detectará que las colecciones están vacías y creará automáticamente:
+   - Ciudades (Bogotá, Medellín, Cali)
+   - Puntos de trayecto base
+   - 1 Conductor de prueba (Juan Perez)
+   - 1 Pasajero de prueba (Maria Lopez)
 
 ---
 
 ## Ejecución de la Aplicación
 
-1. Abre el proyecto en tu IDE
-2. Busca la clase `SistransApplication.java`
-3. Ejecuta como aplicación Java
-
-La aplicación se ejecutará en: **http://localhost:8080**
+1. Abre el proyecto en tu IDE (VS Code, IntelliJ, Eclipse).
+2. Ejecuta la clase `SistransApplication.java`.
+3. Accede a la interfaz web en: **http://localhost:8080**
 
 ---
 
-##  Funcionalidades Principales de Entrega 2
+##  Funcionalidades Principales de Entrega 3
 
-### 1. Implementación Transaccional Completa (20%)
+### 1. Consultas Avanzadas (RFCs)
 
-**Todos los Requisitos Funcionales (RF1-RF11) y Consultas (RFC1-RFC4) están implementados como transacciones:**
+- **RFC1 - Historial de Servicios**: Muestra el historial detallado de un conductor, incluyendo información cruzada de usuarios y vehículos.
+- **RFC2 - Top Conductores**: Identifica los 20 conductores más activos usando agregaciones para contar y ordenar servicios.
+- **RFC3 - Uso del Servicio**: Genera estadísticas de uso agrupadas por **Tipo de Servicio** y **Nivel** (ej. "TRANSPORTE_PASAJEROS - CONFORT"), calculando porcentajes del total.
 
-- ✅ **RF1-RF7**: Transacciones con `@Transactional` para garantizar atomicidad
-- ✅ **RF8**: Transacción completa con validaciones y rollback automático
-- ✅ **RF9**: Transacción con actualización de estado del conductor
-- ✅ **RF10-RF11**: Transacciones con validaciones de permisos
-- ✅ **RFC1-RFC4**: Consultas implementadas (RFC1 con niveles de aislamiento)
+### 2. Automatización de Servicios
 
-**Características:**
-- Rollback automático en caso de error
-- Validaciones antes de operaciones costosas
-- Gestión de estado consistente
+- **Cálculo de Distancia**: Implementación de la fórmula de Haversine para calcular la distancia real entre coordenadas (lat/long).
+- **Cálculo de Costos**: El sistema calcula automáticamente el costo final basándose en la distancia, el tipo de servicio y sus recargos (ej. nivel de confort, peso de carga, restaurante gourmet).
 
-### 2. RF8 como Transacción Única (20%)
+### 3. Persistencia NoSQL
 
-**RF8 - Solicitar Servicio** implementado como transacción atómica:
-
-**Operaciones SQL dentro de la transacción:**
-1. `SELECT ... FROM TARJETA_CREDITO` - Validar tarjeta de crédito
-2. `SELECT ... FOR UPDATE` - Buscar y bloquear conductor disponible
-3. `UPDATE USUARIO SET estado = 'OCUPADO'` - Actualizar estado del conductor
-4. `INSERT INTO SERVICIO` - Crear servicio
-5. `INSERT INTO DESTINOS_SERVICIO` - Insertar destinos
-6. `INSERT INTO TRANSPORTE_PASAJEROS/ENTREGA_COMIDA/TRANSPORTE_MERCANCIA` - Según tipo
-
-**Escenarios de prueba documentados:**
-- ✅ Terminación exitosa
-- ✅ Interrupción por tarjeta inválida (rollback)
-- ✅ Interrupción por no hay conductores (rollback)
-- ✅ Interrupción por validación de datos (rollback)
-
-### 3. RFC1 con Niveles de Aislamiento (20%)
-
-**RFC1 - Historial de Servicios** implementado con dos niveles de aislamiento:
-
-- **READ_COMMITTED**: `rfc1ConcurrenciaReadCommitted()`
-- **SERIALIZABLE**: `rfc1ConcurrenciaSerializable()`
-
-**Características:**
-- Timer de 30 segundos para observar interacciones
-- Consulta ANTES del timer
-- Consulta DESPUÉS del timer
-- Interfaz web con selector de nivel de aislamiento
-
-### 4. Escenarios de Concurrencia (40%)
-
-#### Escenario 1: Concurrencia con SERIALIZABLE (20%)
-- RFC1 con SERIALIZABLE ejecutándose primero
-- RF8 ejecutándose concurrentemente antes de que pasen 30 segundos
-- Análisis de si RFC1 espera a RF8
-- Verificación de si el servicio de RF8 aparece en resultados de RFC1
-
-#### Escenario 2: Concurrencia con READ_COMMITTED (20%)
-- RFC1 con READ_COMMITTED ejecutándose primero
-- RF8 ejecutándose concurrentemente antes de que pasen 30 segundos
-- Análisis de si RFC1 espera a RF8
-- Verificación de si el servicio de RF8 aparece en resultados de RFC1
-
-**Documentación completa** en `docs/GUIA-PRUEBAS-ENTREGA2.md` (Secciones Prueba 5 y Prueba 6)
-
-### 5. Bono: Interfaz Gráfica Web (5%)
-
-**Interfaz completa desarrollada con Thymeleaf:**
-
-**Requisitos Funcionales (RF1-RF11):**
-- ✅ Todos los formularios implementados y funcionales
-- ✅ Validación en tiempo real
-- ✅ Mensajes de éxito/error
-
-**Consultas RFC (RFC1-RFC4):**
-- ✅ RFC1 con selector de nivel de aislamiento para pruebas de concurrencia
-- ✅ RFC2, RFC3, RFC4 con visualización de datos en tablas
-
-**Acceso:** `http://localhost:8080`
+- Uso de **Colecciones** en lugar de Tablas.
+- Documentos embebidos para **Puntos de Trayecto**.
+- Referencias manuales para relaciones entre Usuarios y Servicios.
 
 ---
 
 ##  Guía de Pruebas
 
-### Documentación Completa
+**Consulta la guía completa de pruebas**: `docs/GUIA-PRUEBAS-ENTREGA3.md`
 
-📖 **Consulta la guía completa de pruebas**: `docs/GUIA-PRUEBAS-ENTREGA2.md`
+Esta guía incluye pasos detallados para verificar:
+1. Creación y finalización automática de servicios.
+2. Ejecución y validación de los reportes RFC1, RFC2 y RFC3.
+### 4. Requisitos Funcionales (RFs)
 
-Esta guía incluye:
-- Preparación de la base de datos
-- Pruebas de transaccionalidad
-- Pruebas detalladas de RF8 (5 escenarios)
-- Pruebas de RFC1 con diferentes niveles de aislamiento
-- **Prueba 5**: Escenario de concurrencia con SERIALIZABLE (con línea de tiempo y análisis)
-- **Prueba 6**: Escenario de concurrencia con READ_COMMITTED (con línea de tiempo y análisis)
-- Comparación de escenarios de concurrencia
-
-### Pruebas Rápidas
-
-#### 1. Probar RF8 con Transacción
-
-**Opción A - Interfaz Web:**
-1. Navega a: `http://localhost:8080/rf/servicio`
-2. Completa el formulario con datos válidos
-3. Verifica que el servicio se crea y el conductor queda marcado como "OCUPADO"
-
-#### 2. Probar RFC1 con Niveles de Aislamiento
-
-1. Navega a: `http://localhost:8080/rfc/historial`
-2. Ingresa:
-   - Cédula: `1001`
-   - Límite: `10`
-   - Nivel de Aislamiento: `Read Committed` o `Serializable`
-3. Haz clic en "Consultar Historial"
-4. La consulta tardará 30 segundos y mostrará resultados "antes" y "después"
-
-#### 3. Probar Escenario de Concurrencia
-
-**Ver secciones "Prueba 5" y "Prueba 6" en `docs/GUIA-PRUEBAS-ENTREGA2.md`**
-
-Incluye:
-- Pasos detallados con línea de tiempo
-- Qué esperar en cada escenario
-- Cómo interpretar los resultados
-
----
-
-## Limpieza y Re-ejecución
-
-### Antes de cada nueva ejecución completa de tests
-
-**En SQL Developer:**
-
-1. **Limpiar la base de datos:**
-   - Ejecuta `docs/limpiar.sql`
-
-2. **Crear/Ejecutar tablas (si es necesario):**
-   - Ejecuta `docs/tablas.sql`
-
-3. **Poblar la base de datos:**
-   - Ejecuta `docs/poblacion.sql`
-
-4. **Reiniciar la aplicación Spring Boot**
-
----
-
-## Mejoras Implementadas sobre Entrega 1
-
-### Correcciones y Mejoras:
-
-1. **RF8 Completamente Rediseñado:**
-   - Validación de tarjeta de crédito antes de asignar conductor
-   - Actualización de estado del conductor a "OCUPADO"
-   - Bloqueo pesimista con `SELECT FOR UPDATE` (compatible con Oracle)
-   - Rollback automático en caso de error
-
-2. **RF9 Mejorado:**
-   - Reseteo automático del estado del conductor cuando se finaliza un servicio
-
-3. **Todos los RFs con Transaccionalidad:**
-   - Garantía de atomicidad en todas las operaciones
-   - Rollback automático en caso de error
-
-4. **RFC1 con Pruebas de Concurrencia:**
-   - Versiones con diferentes niveles de aislamiento
-   - Timer de 30 segundos para pruebas
-   - Interfaz web mejorada
-
----
-
-##  Documentación Adicional
-
-- **`docs/GUIA-PRUEBAS-ENTREGA2.md`**: Guía completa de pruebas para Entrega 2
-- **`GUIA-INTERFAZ.md`**: Guía de uso de la interfaz gráfica web
+- **RF1**: Registrar Usuario Pasajero.
+- **RF2**: Registrar Usuario Conductor.
+- **RF3**: Registrar Vehículo.
+- **RF4**: Registrar Disponibilidad.
+- **RF5**: Modificar Disponibilidad.
+- **RF6**: Solicitar Servicio (con asignación automática).
+- **RF7**: Finalizar Servicio (con cálculo automático).
 
 ---
 
 ##  Licencia
 
 Este proyecto es parte del curso de **Sistemas Transaccionales - Universidad de los Andes**
-
----
-
-## Estado del Proyecto
-
-- ✅ Implementación transaccional completa (RF1-RF11, RFC1-RFC4)
-- ✅ RF8 como transacción única con validaciones
-- ✅ RFC1 con niveles de aislamiento (READ_COMMITTED, SERIALIZABLE)
-- ✅ Escenarios de concurrencia documentados
-- ✅ Interfaz gráfica web completa
-- ✅ Documentación de pruebas completa
-
-Ejecuta `limpiar.sql`, luego `poblacion.sql`, inicia la aplicación y prueba los RFs y escenarios de concurrencia.

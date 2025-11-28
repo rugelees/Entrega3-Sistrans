@@ -6,65 +6,80 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sistrans.dto.DisponibilidadDTO;
 import com.sistrans.entity.Disponibilidad;
-import com.sistrans.repository.DisponibilidadRepository;
+import com.sistrans.entity.Usuario;
+import com.sistrans.entity.Vehiculo;
+import com.sistrans.repository.UsuarioRepository;
 import com.sistrans.exception.AppLogicException;
+
+import java.util.Optional;
 
 @Service
 public class DisponibilidadService {
 
     @Autowired
-    private DisponibilidadRepository disponibilidadRepository;
+    private UsuarioRepository usuarioRepository;
 
     @Transactional
     public Long crearDisponibilidad(DisponibilidadDTO disponibilidadDTO) {
         if (disponibilidadDTO.getCedulaConductor() == null) {
-            throw new AppLogicException("La cédula del conductor es requerida para crear disponibilidad");
+            throw new AppLogicException("La cédula del conductor es requerida");
         }
 
-        if (disponibilidadRepository.verificarSuperposicion(
-                disponibilidadDTO.getCedulaConductor(), 
-                disponibilidadDTO.getDia(),
-                disponibilidadDTO.getFranjaHoraria(),
-                null)) {
-            throw new AppLogicException("Ya existe una disponibilidad con horarios superpuestos en el día indicado");
+        Usuario conductor = usuarioRepository.findByCedula(disponibilidadDTO.getCedulaConductor())
+                .orElseThrow(() -> new AppLogicException("El conductor no existe"));
+
+        Vehiculo vehiculo = conductor.getVehiculos().stream()
+                .filter(v -> v.getPlaca().equals(disponibilidadDTO.getPlacaVehiculo()))
+                .findFirst()
+                .orElseThrow(() -> new AppLogicException("El vehículo no pertenece al conductor"));
+
+        boolean overlap = vehiculo.getDisponibilidades().stream()
+                .anyMatch(d -> d.getDia().equals(disponibilidadDTO.getDia()) &&
+                        d.getFranjaHoraria().equals(disponibilidadDTO.getFranjaHoraria()));
+
+        if (overlap) {
+            throw new AppLogicException("Ya existe disponibilidad en ese horario");
         }
 
         Disponibilidad disponibilidad = new Disponibilidad();
+        disponibilidad.setId(System.currentTimeMillis());
         disponibilidad.setDia(disponibilidadDTO.getDia());
         disponibilidad.setFranjaHoraria(disponibilidadDTO.getFranjaHoraria());
         disponibilidad.setTipoTransporte(disponibilidadDTO.getTipoTransporte());
-        
-        return disponibilidadRepository.insertarDisponibilidad(
-            disponibilidad,
-            disponibilidadDTO.getCedulaConductor(),
-            disponibilidadDTO.getPlacaVehiculo()
-        );
+
+        if (vehiculo.getDisponibilidades() == null) {
+            vehiculo.setDisponibilidades(new java.util.ArrayList<>());
+        }
+        vehiculo.getDisponibilidades().add(disponibilidad);
+
+        usuarioRepository.save(conductor);
+        return disponibilidad.getId();
     }
 
     @Transactional
     public void modificarDisponibilidad(DisponibilidadDTO disponibilidadDTO) {
-        if (disponibilidadDTO.getCedulaConductor() == null) {
-            throw new AppLogicException("La cédula del conductor es requerida para modificar disponibilidad");
-        }
-        
-        if (disponibilidadRepository.verificarSuperposicion(
-                disponibilidadDTO.getCedulaConductor(),
-                disponibilidadDTO.getDia(),
-                disponibilidadDTO.getFranjaHoraria(),
-                disponibilidadDTO.getIdDisponibilidad())) {
-            throw new AppLogicException("Ya existe una disponibilidad con horarios superpuestos en el día indicado");
+        if (disponibilidadDTO.getIdDisponibilidad() == null) {
+            throw new AppLogicException("El ID de la disponibilidad es requerido para modificar");
         }
 
-        Disponibilidad disponibilidad = new Disponibilidad();
-        disponibilidad.setIdDisponibilidad(disponibilidadDTO.getIdDisponibilidad());
+        Usuario conductor = usuarioRepository.findByCedula(disponibilidadDTO.getCedulaConductor())
+                .orElseThrow(() -> new AppLogicException("El conductor no existe"));
+
+        Vehiculo vehiculo = conductor.getVehiculos().stream()
+                .filter(v -> v.getPlaca().equals(disponibilidadDTO.getPlacaVehiculo()))
+                .findFirst()
+                .orElseThrow(() -> new AppLogicException("El vehículo no pertenece al conductor"));
+
+        Disponibilidad disponibilidad = vehiculo.getDisponibilidades().stream()
+                .filter(d -> d.getId() != null && d.getId().equals(disponibilidadDTO.getIdDisponibilidad()))
+                .findFirst()
+                .orElseThrow(() -> new AppLogicException(
+                        "La disponibilidad con ID " + disponibilidadDTO.getIdDisponibilidad() + " no existe"));
+
         disponibilidad.setDia(disponibilidadDTO.getDia());
         disponibilidad.setFranjaHoraria(disponibilidadDTO.getFranjaHoraria());
         disponibilidad.setTipoTransporte(disponibilidadDTO.getTipoTransporte());
-        
-        disponibilidadRepository.actualizarDisponibilidad(
-            disponibilidad,
-            disponibilidadDTO.getCedulaConductor(),
-            disponibilidadDTO.getPlacaVehiculo()
-        );
+
+        usuarioRepository.save(conductor);
     }
 }

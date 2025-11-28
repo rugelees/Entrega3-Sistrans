@@ -28,27 +28,24 @@ public class UsuarioService {
         if (usuarioServicioDTO.getCorreo() == null || usuarioServicioDTO.getCorreo().trim().isEmpty()) {
             throw new AppLogicException("El correo es requerido");
         }
-        if (usuarioServicioDTO.getTarjetaCredito() == null) {
-            throw new AppLogicException("La información de la tarjeta de crédito es requerida");
-        }
-        
+
         Usuario usuario = new Usuario();
         usuario.setCedula(usuarioServicioDTO.getCedula());
         usuario.setNombre(usuarioServicioDTO.getNombre());
         usuario.setCorreo(usuarioServicioDTO.getCorreo());
         usuario.setCelular(usuarioServicioDTO.getCelular());
         usuario.setRol("SERVICIOS");
-        
-        usuarioRepository.insertarUsuario(usuario);
 
-        TarjetaCredito tarjeta = new TarjetaCredito();
-        tarjeta.setUsuarioCedula(usuarioServicioDTO.getCedula());
-        tarjeta.setNumero(usuarioServicioDTO.getTarjetaCredito().getNumero());
-        tarjeta.setNombreTarjeta(usuarioServicioDTO.getTarjetaCredito().getNombreTarjeta());
-        tarjeta.setFechaVencimiento(usuarioServicioDTO.getTarjetaCredito().getFechaVencimiento());
-        tarjeta.setCodigoSeguridad(usuarioServicioDTO.getTarjetaCredito().getCodigoSeguridad());
-        
-        usuarioRepository.insertarTarjetaCredito(tarjeta);
+        if (usuarioServicioDTO.getTarjetaCredito() != null) {
+            TarjetaCredito tarjeta = new TarjetaCredito();
+            tarjeta.setNumero(usuarioServicioDTO.getTarjetaCredito().getNumero());
+            tarjeta.setNombreTarjeta(usuarioServicioDTO.getTarjetaCredito().getNombreTarjeta());
+            tarjeta.setFechaVencimiento(usuarioServicioDTO.getTarjetaCredito().getFechaVencimiento());
+            tarjeta.setCodigoSeguridad(usuarioServicioDTO.getTarjetaCredito().getCodigoSeguridad());
+            usuario.setTarjetaCredito(tarjeta);
+        }
+
+        usuarioRepository.save(usuario);
     }
 
     @Transactional
@@ -62,14 +59,15 @@ public class UsuarioService {
         if (usuarioConductorDTO.getCorreo() == null || usuarioConductorDTO.getCorreo().trim().isEmpty()) {
             throw new AppLogicException("El correo es requerido");
         }
-        
+
         Usuario usuario = new Usuario();
         usuario.setCedula(usuarioConductorDTO.getCedula());
         usuario.setNombre(usuarioConductorDTO.getNombre());
         usuario.setCorreo(usuarioConductorDTO.getCorreo());
         usuario.setCelular(usuarioConductorDTO.getCelular());
         usuario.setRol("CONDUCTOR");
-        
-        usuarioRepository.insertarUsuario(usuario);
+        usuario.setVehiculos(new java.util.ArrayList<>());
+
+        usuarioRepository.save(usuario);
     }
 }

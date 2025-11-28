@@ -1,18 +1,20 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RFC2 - Top 10 Conductores - ALPESCAB</title>
+    <title>RFC2 - Top 20 Conductores - ALPESCAB</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
+
 <body>
     <div class="container">
         <a href="/rfc" class="back-button">← Volver a Consultas</a>
-        
+
         <header>
-            <h1> RFC2 - Top 10 Conductores</h1>
-            <p>Los 10 conductores con más servicios prestados</p>
+            <h1> RFC2 - Top 20 Conductores</h1>
+            <p>Los 20 conductores con más servicios prestados</p>
         </header>
 
         <div th:if="${error}" class="alert alert-error">
@@ -61,4 +63,5 @@
         </div>
     </div>
 </body>
+
 </html>

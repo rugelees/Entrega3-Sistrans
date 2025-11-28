@@ -1,25 +1,44 @@
 package com.sistrans.entity;
 
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+@Document(collection = "servicios")
 public class Servicio {
-    private Long id;
+
+    @Id
+    private Long id; // Manual Long ID to match UI requirements
+
     private LocalDateTime fechaHoraInicio;
     private LocalDateTime fechaHoraFin;
     private String distancia;
     private Double costoTotal;
     private String tipo;
+
     private Long cedulaSolicitante;
     private Long cedulaConductor;
     private String placaVehiculo;
-    private Long idPuntoPartida;
+
+    // Embedded points
+    private PuntoTrayecto puntoPartida;
+    private List<PuntoTrayecto> puntosDestino = new ArrayList<>();
+
     private String tarjetaCredito;
 
-    public Servicio() {}
+    // Subtype specific fields
+    private String nivelTransporte; // For TRANSPORTE_PASAJEROS
+    private String nombreRestaurante; // For ENTREGA_COMIDA
+    private Double pesoCarga; // For TRANSPORTE_MERCANCIA // Number only, or masked
+
+    public Servicio() {
+    }
 
     public Servicio(Long id, LocalDateTime fechaHoraInicio, LocalDateTime fechaHoraFin,
-                   String distancia, Double costoTotal, String tipo, Long cedulaSolicitante,
-                   Long cedulaConductor, String placaVehiculo, Long idPuntoPartida, String tarjetaCredito) {
+            String distancia, Double costoTotal, String tipo, Long cedulaSolicitante,
+            Long cedulaConductor, String placaVehiculo, PuntoTrayecto puntoPartida, String tarjetaCredito) {
         this.id = id;
         this.fechaHoraInicio = fechaHoraInicio;
         this.fechaHoraFin = fechaHoraFin;
@@ -29,7 +48,7 @@ public class Servicio {
         this.cedulaSolicitante = cedulaSolicitante;
         this.cedulaConductor = cedulaConductor;
         this.placaVehiculo = placaVehiculo;
-        this.idPuntoPartida = idPuntoPartida;
+        this.puntoPartida = puntoPartida;
         this.tarjetaCredito = tarjetaCredito;
     }
 
@@ -105,12 +124,20 @@ public class Servicio {
         this.placaVehiculo = placaVehiculo;
     }
 
-    public Long getIdPuntoPartida() {
-        return idPuntoPartida;
+    public PuntoTrayecto getPuntoPartida() {
+        return puntoPartida;
     }
 
-    public void setIdPuntoPartida(Long idPuntoPartida) {
-        this.idPuntoPartida = idPuntoPartida;
+    public void setPuntoPartida(PuntoTrayecto puntoPartida) {
+        this.puntoPartida = puntoPartida;
+    }
+
+    public List<PuntoTrayecto> getPuntosDestino() {
+        return puntosDestino;
+    }
+
+    public void setPuntosDestino(List<PuntoTrayecto> puntosDestino) {
+        this.puntosDestino = puntosDestino;
     }
 
     public String getTarjetaCredito() {
@@ -119,5 +146,29 @@ public class Servicio {
 
     public void setTarjetaCredito(String tarjetaCredito) {
         this.tarjetaCredito = tarjetaCredito;
+    }
+
+    public String getNivelTransporte() {
+        return nivelTransporte;
+    }
+
+    public void setNivelTransporte(String nivelTransporte) {
+        this.nivelTransporte = nivelTransporte;
+    }
+
+    public String getNombreRestaurante() {
+        return nombreRestaurante;
+    }
+
+    public void setNombreRestaurante(String nombreRestaurante) {
+        this.nombreRestaurante = nombreRestaurante;
+    }
+
+    public Double getPesoCarga() {
+        return pesoCarga;
+    }
+
+    public void setPesoCarga(Double pesoCarga) {
+        this.pesoCarga = pesoCarga;
     }
 }

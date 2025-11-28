@@ -1,17 +1,25 @@
 package com.sistrans.entity;
 
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Document(collection = "resenas")
 public class Resena {
-    private Long id;
+
+    @Id
+    private String id; // MongoDB ObjectId
+
     private Integer evaluacionNum;
     private String comentario;
     private Long cedulaAutor;
     private Long cedulaEvaluado;
-    private Long idServicio;
+    private Long idServicio; // Reference to Servicio document ID
 
-    public Resena() {}
+    public Resena() {
+    }
 
-    public Resena(Long id, Integer evaluacionNum, String comentario, Long cedulaAutor,
-                 Long cedulaEvaluado, Long idServicio) {
+    public Resena(String id, Integer evaluacionNum, String comentario, Long cedulaAutor,
+            Long cedulaEvaluado, Long idServicio) {
         this.id = id;
         this.evaluacionNum = evaluacionNum;
         this.comentario = comentario;
@@ -20,11 +28,11 @@ public class Resena {
         this.idServicio = idServicio;
     }
 
-    public Long getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
 

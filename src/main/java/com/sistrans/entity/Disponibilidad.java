@@ -3,26 +3,27 @@ package com.sistrans.entity;
 import java.time.LocalDate;
 
 public class Disponibilidad {
-    private Long idDisponibilidad;
+    private Long id;
     private LocalDate dia;
     private String franjaHoraria;
     private String tipoTransporte;
 
-    public Disponibilidad() {}
+    public Disponibilidad() {
+    }
 
-    public Disponibilidad(Long idDisponibilidad, LocalDate dia, String franjaHoraria, String tipoTransporte) {
-        this.idDisponibilidad = idDisponibilidad;
+    public Disponibilidad(Long id, LocalDate dia, String franjaHoraria, String tipoTransporte) {
+        this.id = id;
         this.dia = dia;
         this.franjaHoraria = franjaHoraria;
         this.tipoTransporte = tipoTransporte;
     }
 
-    public Long getIdDisponibilidad() {
-        return idDisponibilidad;
+    public Long getId() {
+        return id;
     }
 
-    public void setIdDisponibilidad(Long idDisponibilidad) {
-        this.idDisponibilidad = idDisponibilidad;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public LocalDate getDia() {

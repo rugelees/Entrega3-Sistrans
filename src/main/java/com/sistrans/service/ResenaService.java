@@ -6,7 +6,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sistrans.dto.ResenaDTO;
 import com.sistrans.entity.Resena;
+import com.sistrans.entity.Usuario;
+import com.sistrans.entity.Servicio;
 import com.sistrans.repository.ResenaRepository;
+import com.sistrans.repository.UsuarioRepository;
+import com.sistrans.repository.ServicioRepository;
 import com.sistrans.exception.AppLogicException;
 
 @Service
@@ -14,6 +18,12 @@ public class ResenaService {
 
     @Autowired
     private ResenaRepository resenaRepository;
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private ServicioRepository servicioRepository;
 
     @Transactional
     public void crearResena(ResenaDTO resenaDTO) {
@@ -26,27 +36,32 @@ public class ResenaService {
         if (resenaDTO.getIdServicio() == null) {
             throw new AppLogicException("El ID del servicio es requerido");
         }
-        if (resenaDTO.getEvaluacionNum() == null || resenaDTO.getEvaluacionNum() < 0 || resenaDTO.getEvaluacionNum() > 5) {
+        if (resenaDTO.getEvaluacionNum() == null || resenaDTO.getEvaluacionNum() < 0
+                || resenaDTO.getEvaluacionNum() > 5) {
             throw new AppLogicException("La evaluación debe ser un número entre 0 y 5");
         }
-        
-        String rolUsuario = resenaRepository.obtenerRolUsuario(resenaDTO.getCedulaAutor());
-        
-        if (rolUsuario == null) {
-            throw new AppLogicException("El usuario no existe en el sistema");
-        }
-        
+
+        Usuario autor = usuarioRepository.findByCedula(resenaDTO.getCedulaAutor())
+                .orElseThrow(() -> new AppLogicException("El usuario autor no existe"));
+
+        String rolUsuario = autor.getRol();
+
+        Long idServicio = resenaDTO.getIdServicio();
+
         if ("SERVICIOS".equals(rolUsuario)) {
-            crearResenaServicio(resenaDTO);
+            crearResenaServicio(resenaDTO, idServicio);
         } else if ("CONDUCTOR".equals(rolUsuario)) {
-            crearResenaConductor(resenaDTO);
+            crearResenaConductor(resenaDTO, idServicio);
         } else {
             throw new AppLogicException("Rol de usuario no válido para crear reseñas");
         }
     }
 
-    private void crearResenaServicio(ResenaDTO resenaDTO) {
-        if (!resenaRepository.verificarSolicitanteServicio(resenaDTO.getCedulaAutor(), resenaDTO.getIdServicio())) {
+    private void crearResenaServicio(ResenaDTO resenaDTO, Long idServicio) {
+        Servicio servicio = servicioRepository.findById(idServicio)
+                .orElseThrow(() -> new AppLogicException("El servicio no existe"));
+
+        if (!servicio.getCedulaSolicitante().equals(resenaDTO.getCedulaAutor())) {
             throw new AppLogicException("El usuario no solicitó este servicio");
         }
 
@@ -55,13 +70,16 @@ public class ResenaService {
         resena.setComentario(resenaDTO.getComentario());
         resena.setCedulaAutor(resenaDTO.getCedulaAutor());
         resena.setCedulaEvaluado(resenaDTO.getCedulaEvaluado());
-        resena.setIdServicio(resenaDTO.getIdServicio());
-        
-        resenaRepository.insertarResena(resena);
+        resena.setIdServicio(idServicio);
+
+        resenaRepository.save(resena);
     }
 
-    private void crearResenaConductor(ResenaDTO resenaDTO) {
-        if (!resenaRepository.verificarConductorServicio(resenaDTO.getCedulaAutor(), resenaDTO.getIdServicio())) {
+    private void crearResenaConductor(ResenaDTO resenaDTO, Long idServicio) {
+        Servicio servicio = servicioRepository.findById(idServicio)
+                .orElseThrow(() -> new AppLogicException("El servicio no existe"));
+
+        if (!servicio.getCedulaConductor().equals(resenaDTO.getCedulaAutor())) {
             throw new AppLogicException("El usuario no fue el conductor de este servicio");
         }
 
@@ -70,8 +88,8 @@ public class ResenaService {
         resena.setComentario(resenaDTO.getComentario());
         resena.setCedulaAutor(resenaDTO.getCedulaAutor());
         resena.setCedulaEvaluado(resenaDTO.getCedulaEvaluado());
-        resena.setIdServicio(resenaDTO.getIdServicio());
-        
-        resenaRepository.insertarResena(resena);
+        resena.setIdServicio(idServicio);
+
+        resenaRepository.save(resena);
     }
 }

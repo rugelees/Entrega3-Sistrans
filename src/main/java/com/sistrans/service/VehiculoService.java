@@ -5,17 +5,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sistrans.dto.VehiculoDTO;
+import com.sistrans.entity.Usuario;
 import com.sistrans.entity.Vehiculo;
-import com.sistrans.repository.VehiculoRepository;
+import com.sistrans.repository.UsuarioRepository;
+import com.sistrans.exception.AppLogicException;
 
 @Service
 public class VehiculoService {
 
     @Autowired
-    private VehiculoRepository vehiculoRepository;
+    private UsuarioRepository usuarioRepository;
 
     @Transactional
     public void crearVehiculo(VehiculoDTO vehiculoDTO) {
+        Usuario conductor = usuarioRepository.findByCedula(vehiculoDTO.getCedulaDueno())
+                .orElseThrow(() -> new AppLogicException(
+                        "El conductor con cédula " + vehiculoDTO.getCedulaDueno() + " no existe"));
+
+        if (!"CONDUCTOR".equals(conductor.getRol())) {
+            throw new AppLogicException("El usuario no tiene rol de conductor");
+        }
+
         Vehiculo vehiculo = new Vehiculo();
         vehiculo.setPlaca(vehiculoDTO.getPlaca());
         vehiculo.setTipo(vehiculoDTO.getTipo());
@@ -25,8 +35,19 @@ public class VehiculoService {
         vehiculo.setCiudadPlaca(vehiculoDTO.getCiudadPlaca());
         vehiculo.setCapacidadPasajero(vehiculoDTO.getCapacidadPasajero());
         vehiculo.setNivelTransporte(vehiculoDTO.getNivelTransporte());
-        vehiculo.setCedulaDueno(vehiculoDTO.getCedulaDueno());
-        
-        vehiculoRepository.insertarVehiculo(vehiculo);
+
+        if (conductor.getVehiculos() == null) {
+            conductor.setVehiculos(new java.util.ArrayList<>());
+        }
+
+        boolean exists = conductor.getVehiculos().stream()
+                .anyMatch(v -> v.getPlaca().equals(vehiculoDTO.getPlaca()));
+        if (exists) {
+            throw new AppLogicException(
+                    "El vehículo con placa " + vehiculoDTO.getPlaca() + " ya está registrado para este conductor");
+        }
+
+        conductor.getVehiculos().add(vehiculo);
+        usuarioRepository.save(conductor);
     }
 }

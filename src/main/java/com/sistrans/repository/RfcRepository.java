@@ -4,169 +4,120 @@ import com.sistrans.dto.Rfc1HistorialDTO;
 import com.sistrans.dto.Rfc2TopConductorDTO;
 import com.sistrans.dto.Rfc3GananciasVehiculoDTO;
 import com.sistrans.dto.Rfc4UsoServicioDTO;
+import com.sistrans.entity.Usuario;
 
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Repository;
 
-
 import java.time.LocalDateTime;
-import java.sql.Timestamp;
 import java.util.List;
+
+import static org.springframework.data.mongodb.core.aggregation.Aggregation.*;
 
 @Repository
 public class RfcRepository {
 
-    private final JdbcTemplate jdbc;
+        @Autowired
+        private MongoTemplate mongoTemplate;
 
-    public RfcRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
+        public List<Rfc1HistorialDTO> rfc1Historial(String cedula, Integer limite) {
 
-    public List<Rfc1HistorialDTO> rfc1Historial(String cedula, Integer limite) {
-        String base = """
-            SELECT
-              s.id                                 AS id_servicio,
-              s.fecha_hora_inicio                  AS fecha_inicio,
-              s.fecha_hora_fin                     AS fecha_fin,
-              s.costo_total                        AS costo_total,
-              s.tipo                               AS tipo_servicio,
-              (pp.direccion || ' - ' || pp.ciudad) AS punto_partida,
-              (pd.direccion || ' - ' || pd.ciudad) AS punto_destino,
-              uc.nombre                            AS nombre_conductor,
-              v.placa                              AS placa_vehiculo
-            FROM SERVICIO s
-            JOIN USUARIO us ON us.cedula = s.cedula_solicitante
-            JOIN USUARIO uc ON uc.cedula = s.cedula_conductor
-            JOIN VEHICULO v ON v.placa = s.placa_vehiculo
-            JOIN PUNTO_TRAYECTO pp ON pp.id_punto = s.id_punto_partida
-            JOIN DESTINOS_SERVICIO ds ON ds.id_servicio = s.id AND ds.orden = 1
-            JOIN PUNTO_TRAYECTO pd ON pd.id_punto = ds.id_punto_destino
-            WHERE uc.cedula = ?
-            ORDER BY s.fecha_hora_inicio DESC
-        """;
+                Long cedulaLong = Long.parseLong(cedula);
 
-        String sql = (limite == null || limite <= 0)
-                ? base
-                : "SELECT * FROM (" + base + ") WHERE ROWNUM <= " + limite;
+                Aggregation aggregation = newAggregation(
+                                match(Criteria.where("cedulaConductor").is(cedulaLong)),
+                                sort(Sort.Direction.DESC, "fechaHoraInicio"),
+                                limite != null && limite > 0 ? limit(limite) : skip(0),
+                                lookup("usuarios", "cedulaConductor", "cedula", "conductorInfo"),
+                                unwind("conductorInfo"),
+                                project()
+                                                .and("_id").as("idServicio")
+                                                .and("fechaHoraInicio").as("fechaInicio")
+                                                .and("fechaHoraFin").as("fechaFin")
+                                                .and("costoTotal").as("costoTotal")
+                                                .and("tipo").as("tipoServicio")
+                                                .and("puntoPartida.direccion").as("puntoPartida")
+                                                .and("conductorInfo.nombre").as("nombreConductor")
+                                                .and("placaVehiculo").as("placaVehiculo"));
 
-    RowMapper<Rfc1HistorialDTO> mapper = (rs, rowNum) -> {
-        Rfc1HistorialDTO d = new Rfc1HistorialDTO();
-
-        d.setIdServicio(rs.getLong("id_servicio"));
-
-        java.sql.Timestamp tsIni = rs.getTimestamp("fecha_inicio");
-        d.setFechaInicio(tsIni != null ? tsIni.toLocalDateTime() : null);
-
-        java.sql.Timestamp tsFin = rs.getTimestamp("fecha_fin");
-        d.setFechaFin(tsFin != null ? tsFin.toLocalDateTime() : null);
-
-        d.setCostoTotal(rs.getDouble("costo_total"));
-        d.setTipoServicio(rs.getString("tipo_servicio"));
-        d.setPuntoPartida(rs.getString("punto_partida"));
-        d.setPuntoDestino(rs.getString("punto_destino"));
-        d.setNombreConductor(rs.getString("nombre_conductor"));
-        d.setPlacaVehiculo(rs.getString("placa_vehiculo"));
-        return d;
-};
-
-        return jdbc.query(sql, mapper, cedula);
-    }
-
-    public List<Rfc2TopConductorDTO> rfc2TopConductores(Integer limite) {
-    String base = """
-        SELECT
-            u.cedula        AS cedula,
-            u.nombre        AS nombre,
-            u.correo        AS correo,
-            COUNT(s.id)     AS total_servicios_prestados
-        FROM USUARIO u
-        INNER JOIN SERVICIO s
-            ON u.cedula = s.cedula_conductor
-        WHERE u.rol = 'CONDUCTOR'
-        GROUP BY u.cedula, u.nombre, u.correo
-        ORDER BY total_servicios_prestados DESC
-    """;
-
-    String sql = (limite == null || limite <= 0)
-            ? base
-            : "SELECT * FROM (" + base + ") WHERE ROWNUM <= " + limite;
-
-    return jdbc.query(sql, (rs, rowNum) -> {
-        Rfc2TopConductorDTO d = new Rfc2TopConductorDTO();
-        d.setCedula(rs.getString("cedula"));
-        d.setNombre(rs.getString("nombre"));
-        d.setCorreo(rs.getString("correo"));
-        d.setTotalServiciosPrestados(rs.getLong("total_servicios_prestados"));
-        return d;
-    });
+                AggregationResults<Rfc1HistorialDTO> results = mongoTemplate.aggregate(aggregation, "servicios",
+                                Rfc1HistorialDTO.class);
+                return results.getMappedResults();
         }
 
-    public List<Rfc3GananciasVehiculoDTO> rfc3GananciasPorConductor(String cedulaConductor) {
-    String sql = """
-        SELECT
-            s.placa_vehiculo                AS placa_vehiculo,
-            s.tipo                          AS tipo_servicio,
-            SUM(s.costo_total * 0.60)       AS ganancia_total
-        FROM SERVICIO s
-        WHERE s.cedula_conductor = ?
-        GROUP BY s.placa_vehiculo, s.tipo
-        ORDER BY s.placa_vehiculo, ganancia_total DESC
-    """;
+        // RFC2 - Top Conductores
+        public List<Rfc2TopConductorDTO> rfc2TopConductores(Integer limite) {
+                Aggregation aggregation = newAggregation(
+                                group("cedulaConductor").count().as("totalServiciosPrestados"),
+                                sort(Sort.Direction.DESC, "totalServiciosPrestados"),
+                                limite != null && limite > 0 ? limit(limite) : skip(0),
+                                lookup("usuarios", "_id", "cedula", "conductorInfo"),
+                                unwind("conductorInfo"),
+                                project()
+                                                .and("_id").as("cedula")
+                                                .and("conductorInfo.nombre").as("nombre")
+                                                .and("conductorInfo.correo").as("correo")
+                                                .and("totalServiciosPrestados").as("totalServiciosPrestados"));
 
-    return jdbc.query(sql, (rs, rowNum) -> {
-        Rfc3GananciasVehiculoDTO d = new Rfc3GananciasVehiculoDTO();
-        d.setPlacaVehiculo(rs.getString("placa_vehiculo"));
-        d.setTipoServicio(rs.getString("tipo_servicio"));
-        d.setGananciaTotal(rs.getDouble("ganancia_total"));
-        return d;
-    }, cedulaConductor);
-}
+                AggregationResults<Rfc2TopConductorDTO> results = mongoTemplate.aggregate(aggregation, "servicios",
+                                Rfc2TopConductorDTO.class);
+                return results.getMappedResults();
+        }
 
-    public List<Rfc4UsoServicioDTO> rfc4UsoServicios(LocalDateTime desde, LocalDateTime hasta) {
+        // RFC3 - Ganancias por Conductor
+        public List<Rfc3GananciasVehiculoDTO> rfc3GananciasPorConductor(String cedulaConductor) {
+                Long cedulaLong = Long.parseLong(cedulaConductor);
 
-    String sqlSinFechas = """
-        WITH tot AS ( SELECT COUNT(*) AS total FROM SERVICIO )
-        SELECT
-          s.tipo AS tipo_servicio,
-          COUNT(*) AS numero_viajes,
-          ROUND( (COUNT(*) * 100.0) / NULLIF((SELECT total FROM tot), 0), 2) AS porcentaje_total
-        FROM SERVICIO s
-        GROUP BY s.tipo
-        ORDER BY numero_viajes DESC
-    """;
+                Aggregation aggregation = newAggregation(
+                                match(Criteria.where("cedulaConductor").is(cedulaLong)),
+                                project("placaVehiculo", "tipo", "costoTotal")
+                                                .andExpression("costoTotal * 0.60").as("ganancia"),
+                                group("placaVehiculo", "tipo").sum("ganancia").as("gananciaTotal"),
+                                sort(Sort.Direction.DESC, "gananciaTotal"),
+                                project()
+                                                .and("_id.placaVehiculo").as("placaVehiculo")
+                                                .and("_id.tipo").as("tipoServicio")
+                                                .and("gananciaTotal").as("gananciaTotal"));
 
-    String sqlConFechas = """
-        WITH tot AS (
-          SELECT COUNT(*) AS total
-          FROM SERVICIO s
-          WHERE s.fecha_hora_inicio BETWEEN ? AND ?
-        )
-        SELECT
-          s.tipo AS tipo_servicio,
-          COUNT(*) AS numero_viajes,
-          ROUND( (COUNT(*) * 100.0) / NULLIF((SELECT total FROM tot), 0), 2) AS porcentaje_total
-        FROM SERVICIO s
-        WHERE s.fecha_hora_inicio BETWEEN ? AND ?
-        GROUP BY s.tipo
-        ORDER BY numero_viajes DESC
-    """;
+                AggregationResults<Rfc3GananciasVehiculoDTO> results = mongoTemplate.aggregate(aggregation, "servicios",
+                                Rfc3GananciasVehiculoDTO.class);
+                return results.getMappedResults();
+        }
 
-    RowMapper<Rfc4UsoServicioDTO> mapper = (rs, i) -> {
-    Rfc4UsoServicioDTO dto = new Rfc4UsoServicioDTO();
-    dto.setTipoServicio(rs.getString("tipo_servicio"));
-    dto.setNumeroDeViajes(rs.getLong("numero_viajes"));
-    dto.setPorcentajeDelTotal(rs.getDouble("porcentaje_total"));
-    return dto;
-    };
+        // RFC4 - Uso de Servicios (Now RFC3 per user request)
+        public List<Rfc4UsoServicioDTO> rfc4UsoServicios(LocalDateTime desde, LocalDateTime hasta, String ciudad) {
+                Criteria criteria = new Criteria();
+                if (desde != null && hasta != null) {
+                        criteria = Criteria.where("fechaHoraInicio").gte(desde).lte(hasta);
+                }
 
-    if (desde == null || hasta == null) {
-        return jdbc.query(sqlSinFechas, mapper);
-    }
+                if (ciudad != null && !ciudad.isEmpty()) {
+                        criteria.and("puntoPartida.ciudad").is(ciudad);
+                }
 
-    Timestamp d = Timestamp.valueOf(desde);
-    Timestamp h = Timestamp.valueOf(hasta);
+                Aggregation aggregation = newAggregation(
+                                match(criteria),
+                                facet()
+                                                .and(count().as("total")).as("totalCount")
+                                                .and(group("tipo", "nivelTransporte").count().as("numeroViajes"))
+                                                .as("groupedCounts"),
+                                unwind("groupedCounts"),
+                                unwind("totalCount"),
+                                project()
+                                                .and("groupedCounts._id.tipo").as("tipo")
+                                                .and("groupedCounts._id.nivelTransporte").as("nivelTransporte")
+                                                .and("groupedCounts.numeroViajes").as("numeroDeViajes")
+                                                .andExpression("(groupedCounts.numeroViajes * 100.0) / totalCount.total")
+                                                .as("porcentajeDelTotal"),
+                                sort(Sort.Direction.DESC, "numeroDeViajes"));
 
-    return jdbc.query(sqlConFechas, mapper, d, h, d, h);
-    }
+                AggregationResults<Rfc4UsoServicioDTO> results = mongoTemplate.aggregate(aggregation, "servicios",
+                                Rfc4UsoServicioDTO.class);
+                return results.getMappedResults();
+        }
 }

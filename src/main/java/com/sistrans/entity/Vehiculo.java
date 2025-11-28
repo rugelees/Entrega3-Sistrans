@@ -1,5 +1,8 @@
 package com.sistrans.entity;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class Vehiculo {
     private String placa;
     private String tipo;
@@ -9,12 +12,15 @@ public class Vehiculo {
     private String ciudadPlaca;
     private Integer capacidadPasajero;
     private String nivelTransporte;
-    private Long cedulaDueno;
 
-    public Vehiculo() {}
+    // Embedded availability
+    private List<Disponibilidad> disponibilidades = new ArrayList<>();
+
+    public Vehiculo() {
+    }
 
     public Vehiculo(String placa, String tipo, String marca, Integer modelo, String color,
-                   String ciudadPlaca, Integer capacidadPasajero, String nivelTransporte, Long cedulaDueno) {
+            String ciudadPlaca, Integer capacidadPasajero, String nivelTransporte) {
         this.placa = placa;
         this.tipo = tipo;
         this.marca = marca;
@@ -23,7 +29,6 @@ public class Vehiculo {
         this.ciudadPlaca = ciudadPlaca;
         this.capacidadPasajero = capacidadPasajero;
         this.nivelTransporte = nivelTransporte;
-        this.cedulaDueno = cedulaDueno;
     }
 
     public String getPlaca() {
@@ -90,11 +95,11 @@ public class Vehiculo {
         this.nivelTransporte = nivelTransporte;
     }
 
-    public Long getCedulaDueno() {
-        return cedulaDueno;
+    public List<Disponibilidad> getDisponibilidades() {
+        return disponibilidades;
     }
 
-    public void setCedulaDueno(Long cedulaDueno) {
-        this.cedulaDueno = cedulaDueno;
+    public void setDisponibilidades(List<Disponibilidad> disponibilidades) {
+        this.disponibilidades = disponibilidades;
     }
 }

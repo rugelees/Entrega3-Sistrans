@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sistrans.entity.SolicitudServicio;
 import com.sistrans.entity.Servicio;
 import com.sistrans.service.ServicioService;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 @RestController
 @RequestMapping("/servicios")
@@ -33,34 +32,12 @@ public class ServicioController {
     }
 
     @PutMapping("/{id}/finalizar")
-    public ResponseEntity<Object> finalizarServicio(@PathVariable Long id, @RequestBody FinalizarServicioRequest request) {
+    public ResponseEntity<Object> finalizarServicio(@PathVariable Long id) {
         try {
-            servicioService.finalizarServicio(id, request.getDistancia(), request.getCostoTotal());
+            servicioService.finalizarServicio(id);
             return new ResponseEntity<>("Servicio finalizado exitosamente", HttpStatus.OK);
         } catch (Exception e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
-        }
-    }
-
-    public static class FinalizarServicioRequest {
-        private String distancia;
-        @JsonProperty("costo_total")
-        private Double costoTotal;
-
-        public String getDistancia() {
-            return distancia;
-        }
-
-        public void setDistancia(String distancia) {
-            this.distancia = distancia;
-        }
-
-        public Double getCostoTotal() {
-            return costoTotal;
-        }
-
-        public void setCostoTotal(Double costoTotal) {
-            this.costoTotal = costoTotal;
         }
     }
 }

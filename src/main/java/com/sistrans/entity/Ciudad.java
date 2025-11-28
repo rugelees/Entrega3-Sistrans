@@ -1,9 +1,16 @@
 package com.sistrans.entity;
 
-public class Ciudad {
-    private String nombre;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-    public Ciudad() {}
+@Document(collection = "ciudades")
+public class Ciudad {
+
+    @Id
+    private String nombre; // PK was nombre in SQL
+
+    public Ciudad() {
+    }
 
     public Ciudad(String nombre) {
         this.nombre = nombre;
